@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0E7C66">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Daybook — Life Planner</title>
+<style>
+:root{
+  --bg:#FAFAF7; --surface:#FFFFFF; --ink:#20242B; --ink-soft:#6B7280; --ink-faint:#9CA3AF;
+  --line:#ECECE8; --accent:#0E7C66; --accent-soft:#E4F2EE;
+  --p1:#D64541; --p2:#E8871E; --p3:#3B7DD8; --p4:#9CA3AF;
+  --danger:#D64541; --radius:12px; --shadow:0 1px 3px rgba(32,36,43,.06);
+  --sans:-apple-system,"Segoe UI Variable","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button{font-family:inherit;font-size:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select{font-family:inherit;font-size:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+
+/* Layout */
+.app{display:flex;min-height:100dvh}
+.sidebar{display:none}
+.main{flex:1;max-width:680px;margin:0 auto;padding:20px 16px 96px;width:100%}
+
+@media(min-width:840px){
+  .sidebar{display:flex;flex-direction:column;gap:4px;width:220px;padding:28px 16px;border-right:1px solid var(--line);position:sticky;top:0;height:100dvh}
+  .main{padding:36px 40px 60px}
+  .tabbar{display:none!important}
+}
+.brand{font-weight:700;font-size:17px;letter-spacing:-.02em;padding:0 12px 18px;display:flex;align-items:center;gap:8px}
+.brand .dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+.navbtn{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;color:var(--ink-soft);font-weight:500;text-align:left;width:100%}
+.navbtn.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.navbtn svg{width:18px;height:18px;flex:none}
+
+/* Mobile tab bar */
+.tabbar{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:40}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 7px;font-size:10.5px;color:var(--ink-faint);font-weight:500}
+.tabbar button.active{color:var(--accent)}
+.tabbar svg{width:21px;height:21px}
+
+/* Header + ring */
+.pagehead{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+.pagehead h1{font-size:24px;letter-spacing:-.03em;font-weight:700}
+.pagehead .sub{color:var(--ink-soft);font-size:13px;margin-top:2px}
+.ring{position:relative;width:58px;height:58px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--accent)}
+
+/* Cards & sections */
+.section{margin-bottom:26px}
+.section-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.section-h h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft)}
+.section-h .count{font-size:12px;color:var(--ink-faint)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+
+/* Task rows */
+.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:none}
+.row .txt{flex:1;min-width:0}
+.row .title{font-weight:500;word-break:break-word}
+.row .meta{font-size:12px;color:var(--ink-faint);display:flex;gap:10px;margin-top:1px;flex-wrap:wrap}
+.row .meta .overdue{color:var(--p1);font-weight:600}
+.row.done .title{text-decoration:line-through;color:var(--ink-faint);font-weight:400}
+.del{color:var(--ink-faint);padding:6px;border-radius:6px;opacity:.55}
+.del:hover{color:var(--danger);opacity:1;background:#FBEDEC}
+
+/* Checkboxes (priority-colored, Todoist style) */
+.chk{width:21px;height:21px;border-radius:50%;border:2px solid var(--p4);flex:none;display:flex;align-items:center;justify-content:center;background:transparent;transition:background .15s}
+.chk.p1{border-color:var(--p1);background:#FBEDEC}
+.chk.p2{border-color:var(--p2);background:#FDF3E7}
+.chk.p3{border-color:var(--p3);background:#EBF2FC}
+.chk.p1,.chk.p2,.chk.p3{background-clip:padding-box}
+.chk svg{width:12px;height:12px;opacity:0;transition:opacity .12s;color:#fff}
+.chk.checked{background:var(--accent)!important;border-color:var(--accent)!important}
+.chk.checked svg{opacity:1}
+.chk:hover svg{opacity:.5;color:var(--ink-faint)}
+.chk.checked:hover svg{opacity:1;color:#fff}
+
+/* Routine rows */
+.streak{display:flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#C46A1B;background:#FDF3E7;padding:2px 8px;border-radius:99px;flex:none}
+.streak.zero{color:var(--ink-faint);background:var(--bg)}
+.routine-days{font-size:12px;color:var(--ink-faint)}
+.bell{font-size:12px;color:var(--ink-faint);display:inline-flex;align-items:center;gap:3px}
+
+/* Quick add */
+.fab{position:fixed;right:18px;bottom:calc(66px + env(safe-area-inset-bottom));width:54px;height:54px;border-radius:50%;background:var(--accent);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(14,124,102,.4);z-index:41}
+@media(min-width:840px){.fab{bottom:32px;right:32px}}
+
+/* Modal */
+.overlay{position:fixed;inset:0;background:rgba(20,22,26,.4);display:none;align-items:flex-end;justify-content:center;z-index:60}
+.overlay.open{display:flex}
+@media(min-width:600px){.overlay.open{align-items:center}}
+.modal{background:var(--surface);width:100%;max-width:460px;border-radius:16px 16px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:88dvh;overflow:auto}
+@media(min-width:600px){.modal{border-radius:16px}}
+.modal h3{font-size:17px;margin-bottom:14px;letter-spacing:-.02em}
+.field{margin-bottom:13px}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--ink-soft);margin-bottom:5px}
+.field input[type=text],.field input[type=date],.field input[type=time],.field select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.pillrow{display:flex;gap:7px;flex-wrap:wrap}
+.pill{padding:7px 13px;border-radius:99px;border:1.5px solid var(--line);font-size:13px;font-weight:500;color:var(--ink-soft);background:var(--surface)}
+.pill.on{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);font-weight:600}
+.pill.pp1.on{border-color:var(--p1);color:var(--p1);background:#FBEDEC}
+.pill.pp2.on{border-color:var(--p2);color:#B96812;background:#FDF3E7}
+.pill.pp3.on{border-color:var(--p3);color:var(--p3);background:#EBF2FC}
+.modal-actions{display:flex;gap:10px;margin-top:18px}
+.btn{flex:1;padding:12px;border-radius:10px;font-weight:600;text-align:center}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.ghost{background:var(--bg);color:var(--ink-soft)}
+
+/* Stats */
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+@media(min-width:600px){.statgrid{grid-template-columns:repeat(4,1fr)}}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
+.stat .n{font-size:26px;font-weight:700;letter-spacing:-.03em}
+.stat .l{font-size:12px;color:var(--ink-soft);margin-top:2px}
+.chart{display:flex;align-items:flex-end;gap:8px;height:120px;padding:16px 14px 8px}
+.chart .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.chart .bar{width:100%;max-width:34px;background:var(--accent-soft);border-radius:6px 6px 3px 3px;position:relative;min-height:3px;transition:height .3s}
+.chart .bar.today{background:var(--accent)}
+.chart .dl{font-size:11px;color:var(--ink-faint);font-weight:500}
+.chart .pv{font-size:10px;color:var(--ink-soft);font-weight:600}
+
+/* Empty states, toast, banner */
+.empty{padding:30px 18px;text-align:center;color:var(--ink-faint);font-size:14px}
+.empty .big{font-size:30px;margin-bottom:6px}
+.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(76px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:70;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media(min-width:840px){.toast{bottom:28px}}
+.banner{background:#FDF3E7;border:1px solid #F3DDBC;color:#8A5310;font-size:13px;padding:10px 14px;border-radius:10px;margin-bottom:16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.banner button{font-weight:700;color:#8A5310;text-decoration:underline}
+.hidden{display:none!important}
+.linklike{color:var(--accent);font-weight:600;font-size:13px}
+.showdone{display:block;margin:10px auto 0;color:var(--ink-faint);font-size:13px;font-weight:500}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Desktop sidebar -->
+  <nav class="sidebar">
+    <div class="brand"><span class="dot"></span>Daybook</div>
+    <button class="navbtn" data-nav="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"/></svg>Today</button>
+    <button class="navbtn" data-nav="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Tasks</button>
+    <button class="navbtn" data-nav="routines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/></svg>Routines</button>
+    <button class="navbtn" data-nav="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stats</button>
+  </nav>
+
+  <main class="main" id="main"></main>
+</div>
+
+<!-- Mobile tab bar -->
+<nav class="tabbar">
+  <button data-nav="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Today</button>
+  <button data-nav="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Tasks</button>
+  <button data-nav="routines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v5h-5"/></svg>Routines</button>
+  <button data-nav="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stats</button>
+</nav>
+
+<button class="fab" id="fab" aria-label="Add">+</button>
+
+<!-- Add task modal -->
+<div class="overlay" id="taskOverlay">
+  <div class="modal">
+    <h3>New task</h3>
+    <div class="field"><label for="tTitle">Task</label><input type="text" id="tTitle" placeholder="e.g. Pay electricity bill" autocomplete="off"></div>
+    <div class="field"><label for="tDue">Due date</label><input type="date" id="tDue"></div>
+    <div class="field"><label>Priority</label>
+      <div class="pillrow" id="tPrio">
+        <button class="pill pp1" data-p="1">P1 · Urgent</button>
+        <button class="pill pp2" data-p="2">P2 · High</button>
+        <button class="pill pp3" data-p="3">P3 · Medium</button>
+        <button class="pill on" data-p="4">P4 · None</button>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" data-close>Cancel</button>
+      <button class="btn primary" id="tSave">Add task</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add routine modal -->
+<div class="overlay" id="routineOverlay">
+  <div class="modal">
+    <h3>New routine</h3>
+    <div class="field"><label for="rTitle">Routine</label><input type="text" id="rTitle" placeholder="e.g. Morning workout" autocomplete="off"></div>
+    <div class="field"><label>Repeats on</label>
+      <div class="pillrow" id="rDays">
+        <button class="pill on" data-d="0">Sun</button><button class="pill on" data-d="1">Mon</button>
+        <button class="pill on" data-d="2">Tue</button><button class="pill on" data-d="3">Wed</button>
+        <button class="pill on" data-d="4">Thu</button><button class="pill on" data-d="5">Fri</button>
+        <button class="pill on" data-d="6">Sat</button>
+      </div>
+    </div>
+    <div class="field"><label for="rTime">Reminder time (optional)</label><input type="time" id="rTime"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" data-close>Cancel</button>
+      <button class="btn primary" id="rSave">Add routine</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ---------- Safe storage (localStorage with in-memory fallback) ---------- */
+const store = (() => {
+  let mem = {}, ok = true;
+  try { localStorage.setItem("__t","1"); localStorage.removeItem("__t"); }
+  catch(e){ ok = false; }
+  return {
+    ok,
+    get(k){ try { return ok ? localStorage.getItem(k) : (mem[k] ?? null); } catch(e){ return mem[k] ?? null; } },
+    set(k,v){ try { if(ok) localStorage.setItem(k,v); else mem[k]=v; } catch(e){ mem[k]=v; } }
+  };
+})();
+
+/* ---------- State ---------- */
+let state = { tasks: [], routines: [], version: 1 };
+function load(){ try { const raw = store.get("daybook"); if(raw) state = Object.assign(state, JSON.parse(raw)); } catch(e){} }
+function save(){ store.set("daybook", JSON.stringify(state)); }
+load();
+
+/* ---------- Date helpers ---------- */
+const DAY = 86400000;
+function todayKey(d = new Date()){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function keyToDate(k){ const [y,m,d] = k.split("-").map(Number); return new Date(y, m-1, d); }
+function fmtDue(k){
+  const t = keyToDate(todayKey()), d = keyToDate(k), diff = Math.round((d - t)/DAY);
+  if(diff === 0) return "Today";
+  if(diff === 1) return "Tomorrow";
+  if(diff === -1) return "Yesterday";
+  return d.toLocaleDateString(undefined,{weekday:"short", day:"numeric", month:"short"});
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+/* ---------- Routine logic ---------- */
+function routineDueToday(r, d = new Date()){ return r.days.includes(d.getDay()); }
+function routineDoneOn(r, key){ return r.log && r.log[key] === true; }
+function currentStreak(r){
+  let streak = 0, d = new Date();
+  const tk = todayKey(d);
+  // today counts only if done; if not done yet today, streak starts from yesterday
+  if(routineDueToday(r, d) && !routineDoneOn(r, tk)){ d = new Date(d - DAY); }
+  for(let i = 0; i < 3650; i++){
+    if(routineDueToday(r, d)){
+      if(routineDoneOn(r, todayKey(d))) streak++;
+      else break;
+    }
+    d = new Date(d - DAY);
+  }
+  return streak;
+}
+function bestStreak(r){
+  if(!r.log) return currentStreak(r);
+  const keys = Object.keys(r.log).filter(k => r.log[k]).sort();
+  if(!keys.length) return 0;
+  let best = 0, run = 0, d = keyToDate(keys[0]);
+  const end = new Date();
+  while(d <= end){
+    const k = todayKey(d);
+    if(routineDueToday(r, d)){
+      if(routineDoneOn(r, k)) { run++; best = Math.max(best, run); }
+      else if(k !== todayKey()) run = 0;
+    }
+    d = new Date(d.getTime() + DAY);
+  }
+  return Math.max(best, currentStreak(r));
+}
+
+/* ---------- Progress ---------- */
+function todayProgress(){
+  const tk = todayKey();
+  const dueTasks = state.tasks.filter(t => !t.deleted && t.due && t.due <= tk);
+  const doneTasks = dueTasks.filter(t => t.done);
+  const dueRoutines = state.routines.filter(r => routineDueToday(r));
+  const doneRoutines = dueRoutines.filter(r => routineDoneOn(r, tk));
+  const total = dueTasks.length + dueRoutines.length;
+  const done = doneTasks.length + doneRoutines.length;
+  return { total, done, pct: total ? Math.round(done/total*100) : 0 };
+}
+function dayCompletion(key){
+  const d = keyToDate(key);
+  const dueR = state.routines.filter(r => routineDueToday(r, d) && (!r.created || r.created <= key));
+  const doneR = dueR.filter(r => routineDoneOn(r, key));
+  const doneT = state.tasks.filter(t => !t.deleted && t.done && t.doneOn === key).length;
+  const dueT = state.tasks.filter(t => !t.deleted && ((t.due === key && !t.done) || (t.done && t.doneOn === key))).length;
+  const total = dueR.length + dueT, done = doneR.length + doneT;
+  return total ? Math.round(done/total*100) : 0;
+}
+
+/* ---------- Rendering ---------- */
+const main = document.getElementById("main");
+let view = "today";
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4 10-11"/></svg>';
+const TRASH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+function esc(s){ return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+function ringHTML(pct){
+  const r = 24, c = 2*Math.PI*r, off = c*(1 - pct/100);
+  return `<div class="ring" title="Today's progress">
+    <svg width="58" height="58"><circle cx="29" cy="29" r="${r}" fill="none" stroke="var(--line)" stroke-width="5"/>
+    <circle cx="29" cy="29" r="${r}" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}"/></svg>
+    <span class="pct">${pct}%</span></div>`;
+}
+
+function taskRow(t){
+  const tk = todayKey();
+  let meta = "";
+  if(t.due){
+    const overdue = !t.done && t.due < tk;
+    meta = `<span class="${overdue ? "overdue" : ""}">${overdue ? "Overdue · " : ""}${fmtDue(t.due)}</span>`;
+  }
+  if(t.p < 4) meta += `<span style="color:var(--p${t.p});font-weight:600">P${t.p}</span>`;
+  return `<div class="row ${t.done ? "done" : ""}">
+    <button class="chk p${t.p} ${t.done ? "checked" : ""}" data-task="${t.id}" aria-label="Complete task">${CHECK}</button>
+    <div class="txt"><div class="title">${esc(t.title)}</div>${meta ? `<div class="meta">${meta}</div>` : ""}</div>
+    <button class="del" data-deltask="${t.id}" aria-label="Delete task">${TRASH}</button>
+  </div>`;
+}
+
+function routineRow(r, checkable){
+  const tk = todayKey(), done = routineDoneOn(r, tk), s = currentStreak(r);
+  const dayNames = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const daysLabel = r.days.length === 7 ? "Every day" : r.days.map(d => dayNames[d]).join(" · ");
+  return `<div class="row ${done ? "done" : ""}">
+    ${checkable ? `<button class="chk ${done ? "checked" : ""}" data-routine="${r.id}" aria-label="Complete routine">${CHECK}</button>` : ""}
+    <div class="txt"><div class="title">${esc(r.title)}</div>
+      <div class="meta"><span class="routine-days">${daysLabel}</span>${r.time ? `<span class="bell">🔔 ${r.time}</span>` : ""}</div>
+    </div>
+    <span class="streak ${s ? "" : "zero"}">🔥 ${s}</span>
+    ${!checkable ? `<button class="del" data-delroutine="${r.id}" aria-label="Delete routine">${TRASH}</button>` : ""}
+  </div>`;
+}
+
+function storageBanner(){
+  return store.ok ? "" : `<div class="banner"><span>⚠️ Storage is blocked in this browser — data won't survive a refresh. Open this file in Chrome/Firefox normally to save your data.</span></div>`;
+}
+function notifBanner(){
+  if(!("Notification" in window) || Notification.permission !== "default") return "";
+  if(!state.routines.some(r => r.time)) return "";
+  return `<div class="banner"><span>Enable reminders to get notified when a routine is due (works while this page is open).</span><button id="askNotif">Enable</button></div>`;
+}
+
+function renderToday(){
+  const tk = todayKey();
+  const prog = todayProgress();
+  const overdue = state.tasks.filter(t => !t.deleted && !t.done && t.due && t.due < tk).sort((a,b)=>a.p-b.p);
+  const dueToday = state.tasks.filter(t => !t.deleted && !t.done && t.due === tk).sort((a,b)=>a.p-b.p);
+  const doneToday = state.tasks.filter(t => !t.deleted && t.done && t.doneOn === tk);
+  const routines = state.routines.filter(r => routineDueToday(r));
+  const dateStr = new Date().toLocaleDateString(undefined,{weekday:"long", day:"numeric", month:"long"});
+  main.innerHTML = `
+    ${storageBanner()}${notifBanner()}
+    <div class="pagehead"><div><h1>Today</h1><div class="sub">${dateStr} · ${prog.done}/${prog.total} done</div></div>${ringHTML(prog.pct)}</div>
+    ${overdue.length ? `<div class="section"><div class="section-h"><h2>Overdue</h2><span class="count">${overdue.length}</span></div><div class="card">${overdue.map(taskRow).join("")}</div></div>` : ""}
+    <div class="section"><div class="section-h"><h2>Tasks due today</h2><span class="count">${dueToday.length}</span></div>
+      <div class="card">${dueToday.length ? dueToday.map(taskRow).join("") : `<div class="empty"><div class="big">☀️</div>No tasks due today</div>`}</div></div>
+    <div class="section"><div class="section-h"><h2>Routines</h2><span class="count">${routines.filter(r=>routineDoneOn(r,tk)).length}/${routines.length}</span></div>
+      <div class="card">${routines.length ? routines.map(r => routineRow(r, true)).join("") : `<div class="empty"><div class="big">🔁</div>No routines scheduled today</div>`}</div></div>
+    ${doneToday.length ? `<div class="section"><div class="section-h"><h2>Completed today</h2></div><div class="card">${doneToday.map(taskRow).join("")}</div></div>` : ""}`;
+}
+
+function renderTasks(){
+  const tk = todayKey();
+  const open = state.tasks.filter(t => !t.deleted && !t.done);
+  const overdue = open.filter(t => t.due && t.due < tk).sort((a,b)=> a.due < b.due ? -1 : 1);
+  const today = open.filter(t => t.due === tk).sort((a,b)=>a.p-b.p);
+  const upcoming = open.filter(t => t.due && t.due > tk).sort((a,b)=> a.due < b.due ? -1 : a.due > b.due ? 1 : a.p-b.p);
+  const nodate = open.filter(t => !t.due).sort((a,b)=>a.p-b.p);
+  const done = state.tasks.filter(t => !t.deleted && t.done).sort((a,b)=> (b.doneOn||"") < (a.doneOn||"") ? -1 : 1);
+  const sec = (name, arr) => arr.length ? `<div class="section"><div class="section-h"><h2>${name}</h2><span class="count">${arr.length}</span></div><div class="card">${arr.map(taskRow).join("")}</div></div>` : "";
+  main.innerHTML = `
+    ${storageBanner()}
+    <div class="pagehead"><div><h1>Tasks</h1><div class="sub">${open.length} open</div></div></div>
+    ${sec("Overdue", overdue)}${sec("Today", today)}${sec("Upcoming", upcoming)}${sec("No date", nodate)}
+    ${!open.length ? `<div class="card"><div class="empty"><div class="big">✅</div>All clear. Tap + to add a task.</div></div>` : ""}
+    ${done.length ? `<button class="showdone" id="toggleDone">${showDone ? "Hide" : "Show"} completed (${done.length})</button>` : ""}
+    ${showDone && done.length ? `<div class="section" style="margin-top:10px"><div class="card">${done.slice(0,50).map(taskRow).join("")}</div></div>` : ""}`;
+}
+
+function renderRoutines(){
+  main.innerHTML = `
+    ${storageBanner()}${notifBanner()}
+    <div class="pagehead"><div><h1>Routines</h1><div class="sub">${state.routines.length} routine${state.routines.length===1?"":"s"}</div></div></div>
+    <div class="card">${state.routines.length ? state.routines.map(r => routineRow(r, false)).join("") : `<div class="empty"><div class="big">🔁</div>No routines yet. Tap + to create one,<br>like "Read 20 min" or "Workout".</div>`}</div>
+    <p style="font-size:12.5px;color:var(--ink-faint);margin-top:12px">Check routines off from the Today tab. Streaks 🔥 count consecutive scheduled days completed. Reminders fire while this page is open in your browser.</p>`;
+}
+
+function renderStats(){
+  const totalDone = state.tasks.filter(t => !t.deleted && t.done).length;
+  const streaks = state.routines.map(r => ({ r, cur: currentStreak(r), best: bestStreak(r) }));
+  const topCur = streaks.length ? Math.max(...streaks.map(s => s.cur)) : 0;
+  const topBest = streaks.length ? Math.max(...streaks.map(s => s.best)) : 0;
+  const prog = todayProgress();
+  // last 7 days
+  let bars = "";
+  for(let i = 6; i >= 0; i--){
+    const d = new Date(Date.now() - i*DAY), k = todayKey(d);
+    const pct = dayCompletion(k);
+    bars += `<div class="col"><span class="pv">${pct}%</span><div class="bar ${i===0?"today":""}" style="height:${Math.max(pct,3)}%"></div><span class="dl">${d.toLocaleDateString(undefined,{weekday:"short"})}</span></div>`;
+  }
+  const rows = streaks.sort((a,b)=>b.cur-a.cur).map(s => `
+    <div class="row"><div class="txt"><div class="title">${esc(s.r.title)}</div>
+    <div class="meta">Best streak: ${s.best}</div></div><span class="streak ${s.cur?"":"zero"}">🔥 ${s.cur}</span></div>`).join("");
+  main.innerHTML = `
+    ${storageBanner()}
+    <div class="pagehead"><div><h1>Stats</h1><div class="sub">Your progress</div></div>${ringHTML(prog.pct)}</div>
+    <div class="statgrid">
+      <div class="stat"><div class="n">${prog.done}/${prog.total}</div><div class="l">Done today</div></div>
+      <div class="stat"><div class="n">${totalDone}</div><div class="l">Tasks completed</div></div>
+      <div class="stat"><div class="n">🔥 ${topCur}</div><div class="l">Longest active streak</div></div>
+      <div class="stat"><div class="n">${topBest}</div><div class="l">Best streak ever</div></div>
+    </div>
+    <div class="section"><div class="section-h"><h2>Last 7 days</h2></div><div class="card"><div class="chart">${bars}</div></div></div>
+    <div class="section"><div class="section-h"><h2>Routine streaks</h2></div><div class="card">${rows || `<div class="empty">Add routines to start building streaks</div>`}</div></div>`;
+}
+
+let showDone = false;
+function render(){
+  document.querySelectorAll("[data-nav]").forEach(b => b.classList.toggle("active", b.dataset.nav === view));
+  ({today: renderToday, tasks: renderTasks, routines: renderRoutines, stats: renderStats})[view]();
+}
+
+/* ---------- Events ---------- */
+document.addEventListener("click", e => {
+  const nav = e.target.closest("[data-nav]");
+  if(nav){ view = nav.dataset.nav; render(); return; }
+
+  const chkT = e.target.closest("[data-task]");
+  if(chkT){
+    const t = state.tasks.find(x => x.id === chkT.dataset.task);
+    if(t){ t.done = !t.done; t.doneOn = t.done ? todayKey() : null; save(); render(); if(t.done) toast("Task completed ✓"); }
+    return;
+  }
+  const delT = e.target.closest("[data-deltask]");
+  if(delT){
+    const t = state.tasks.find(x => x.id === delT.dataset.deltask);
+    if(t && confirm(`Delete "${t.title}"?`)){ t.deleted = true; save(); render(); }
+    return;
+  }
+  const chkR = e.target.closest("[data-routine]");
+  if(chkR){
+    const r = state.routines.find(x => x.id === chkR.dataset.routine);
+    if(r){
+      const tk = todayKey(); r.log = r.log || {};
+      r.log[tk] = !r.log[tk]; save(); render();
+      if(r.log[tk]){ const s = currentStreak(r); toast(s > 1 ? `🔥 ${s}-day streak!` : "Routine done ✓"); }
+    }
+    return;
+  }
+  const delR = e.target.closest("[data-delroutine]");
+  if(delR){
+    const r = state.routines.find(x => x.id === delR.dataset.delroutine);
+    if(r && confirm(`Delete routine "${r.title}"? Streak history will be lost.`)){
+      state.routines = state.routines.filter(x => x.id !== r.id); save(); render();
+    }
+    return;
+  }
+  if(e.target.id === "toggleDone"){ showDone = !showDone; render(); return; }
+  if(e.target.id === "askNotif"){ requestNotif(); return; }
+  if(e.target.closest("[data-close]")) closeModals();
+  if(e.target.classList.contains("overlay")) closeModals();
+});
+
+/* FAB opens the right modal for the current view */
+document.getElementById("fab").addEventListener("click", () => {
+  if(view === "routines") openRoutineModal(); else openTaskModal();
+});
+
+/* Task modal */
+const taskOverlay = document.getElementById("taskOverlay");
+const routineOverlay = document.getElementById("routineOverlay");
+let pickedP = 4;
+function openTaskModal(){
+  pickedP = 4;
+  document.getElementById("tTitle").value = "";
+  document.getElementById("tDue").value = todayKey();
+  document.querySelectorAll("#tPrio .pill").forEach(p => p.classList.toggle("on", p.dataset.p === "4"));
+  taskOverlay.classList.add("open");
+  setTimeout(() => document.getElementById("tTitle").focus(), 60);
+}
+document.getElementById("tPrio").addEventListener("click", e => {
+  const p = e.target.closest(".pill"); if(!p) return;
+  pickedP = +p.dataset.p;
+  document.querySelectorAll("#tPrio .pill").forEach(x => x.classList.toggle("on", x === p));
+});
+document.getElementById("tSave").addEventListener("click", () => {
+  const title = document.getElementById("tTitle").value.trim();
+  if(!title){ toast("Give the task a name"); return; }
+  state.tasks.push({ id: uid(), title, due: document.getElementById("tDue").value || null, p: pickedP, done: false, created: todayKey() });
+  save(); closeModals(); render(); toast("Task added");
+});
+document.getElementById("tTitle").addEventListener("keydown", e => { if(e.key === "Enter") document.getElementById("tSave").click(); });
+
+/* Routine modal */
+function openRoutineModal(){
+  document.getElementById("rTitle").value = "";
+  document.getElementById("rTime").value = "";
+  document.querySelectorAll("#rDays .pill").forEach(p => p.classList.add("on"));
+  routineOverlay.classList.add("open");
+  setTimeout(() => document.getElementById("rTitle").focus(), 60);
+}
+document.getElementById("rDays").addEventListener("click", e => {
+  const p = e.target.closest(".pill"); if(p) p.classList.toggle("on");
+});
+document.getElementById("rSave").addEventListener("click", () => {
+  const title = document.getElementById("rTitle").value.trim();
+  const days = [...document.querySelectorAll("#rDays .pill.on")].map(p => +p.dataset.d);
+  if(!title){ toast("Give the routine a name"); return; }
+  if(!days.length){ toast("Pick at least one day"); return; }
+  const time = document.getElementById("rTime").value || null;
+  state.routines.push({ id: uid(), title, days, time, log: {}, created: todayKey() });
+  save(); closeModals(); render();
+  if(time) requestNotif(true);
+  toast("Routine added");
+});
+document.getElementById("rTitle").addEventListener("keydown", e => { if(e.key === "Enter") document.getElementById("rSave").click(); });
+
+function closeModals(){ taskOverlay.classList.remove("open"); routineOverlay.classList.remove("open"); }
+
+/* ---------- Toast ---------- */
+let toastTimer;
+function toast(msg){
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+/* ---------- Notifications (fire while page is open) ---------- */
+function requestNotif(quiet){
+  if(!("Notification" in window)){ if(!quiet) toast("Notifications not supported here"); return; }
+  if(Notification.permission === "granted"){ if(!quiet) toast("Reminders are on"); render(); return; }
+  Notification.requestPermission().then(p => {
+    toast(p === "granted" ? "Reminders enabled 🔔" : "Reminders stay off");
+    render();
+  });
+}
+function showNotif(title, body){
+  toast("🔔 " + title);
+  if(!("Notification" in window) || Notification.permission !== "granted") return;
+  // Android requires notifications to go through the service worker
+  if(navigator.serviceWorker && navigator.serviceWorker.controller){
+    navigator.serviceWorker.controller.postMessage({ type: "notify", title, body, tag: title });
+  } else if(navigator.serviceWorker){
+    navigator.serviceWorker.ready
+      .then(reg => reg.showNotification(title, { body, icon: "./icon-192.png", tag: title }))
+      .catch(() => { try { new Notification(title, { body }); } catch(e){} });
+  } else {
+    try { new Notification(title, { body }); } catch(e){}
+  }
+}
+
+/* ---------- Service worker: offline support + installable app ---------- */
+if("serviceWorker" in navigator && location.protocol === "https:"){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+const fired = {}; // avoid duplicate notifications per day
+function checkReminders(){
+  const now = new Date(), tk = todayKey();
+  const hm = String(now.getHours()).padStart(2,"0") + ":" + String(now.getMinutes()).padStart(2,"0");
+  state.routines.forEach(r => {
+    if(!r.time || !routineDueToday(r) || routineDoneOn(r, tk)) return;
+    const fk = r.id + tk;
+    if(!fired[fk] && hm >= r.time){
+      fired[fk] = true;
+      showNotif(r.title, "Time for your routine — keep the streak going 🔥");
+    }
+  });
+}
+setInterval(checkReminders, 30000);
+
+/* Re-render at midnight so "Today" rolls over */
+let lastDay = todayKey();
+setInterval(() => { const k = todayKey(); if(k !== lastDay){ lastDay = k; render(); } }, 60000);
+
+render();
+checkReminders();
+</script>
+</body>
+</html>
